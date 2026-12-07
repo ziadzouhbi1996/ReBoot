@@ -16,6 +16,11 @@ dependencies = [
     # API
     "django-ninja>=1.3",              # fast, typed REST API with OpenAPI docs
     "django-cors-headers>=4.4",       # allow the Next.js storefront to call the API
+    # Authentication
+    "pyjwt>=2.9",                     # API access / refresh tokens
+    "google-auth>=2.30",              # verify Google sign-in tokens
+    "requests>=2.32",                 # HTTP transport used by google-auth
+    "phonenumbers>=8.13",             # validate & normalize phone numbers (+961…)
     # Commerce building blocks
     "django-money>=3.5",              # amount + currency fields (multi-currency ready)
     "django-modeltranslation>=0.19",  # English / Arabic content on models

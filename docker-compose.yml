@@ -1,4 +1,4 @@
-# Local development stack: Django + Postgres + Redis + Celery worker + Celery beat
+# Local development stack: Django + Celery worker + Celery beat + Postgres + Redis + Next.js
 x-app: &app
   build:
     context: .
@@ -55,6 +55,22 @@ services:
   beat:
     <<: *app
     command: celery -A reboot beat --loglevel=info
+
+  frontend:
+    image: node:22-bookworm-slim
+    user: node
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    environment:
+      API_INTERNAL_URL: http://web:8000
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - ./front-end:/app
+    ports:
+      - "3000:3000"
+    depends_on:
+      - web
 
 volumes:
   pgdata:

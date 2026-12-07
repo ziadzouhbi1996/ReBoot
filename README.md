@@ -1,9 +1,13 @@
 # ReBoot ⏻
 
-Backend for **ReBoot**, an online store for used & new laptops and accessories.
+**ReBoot** is an online store for used & new laptops and accessories.
 Launching in Lebanon (USD), built to expand to other countries and currencies.
 
-Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in Docker.
+- **Backend** (repository root): Django 5.2 LTS · PostgreSQL · Redis · Celery
+- **Front-end** (`front-end/`): Next.js · TypeScript · Tailwind · English/Arabic. See
+  [front-end/README.md](front-end/README.md)
+
+Everything runs in Docker.
 
 ---
 
@@ -14,12 +18,14 @@ Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in D
 3. [Installation on Windows (WSL + Debian)](#installation-on-windows-wsl--debian)
 4. [Verify everything works](#verify-everything-works)
 5. [Daily commands](#daily-commands)
-6. [Optional: Python on your machine (IntelliSense, running without Docker)](#optional-python-on-your-machine)
-7. [Project structure](#project-structure)
-8. [Settings & environment variables](#settings--environment-variables)
-9. [Conventions](#conventions)
-10. [Troubleshooting](#troubleshooting)
-11. [Roadmap](#roadmap)
+6. [Authentication](#authentication)
+7. [Set up Google sign-in](#set-up-google-sign-in)
+8. [Optional: Python on your machine (IntelliSense, running without Docker)](#optional-python-on-your-machine)
+9. [Project structure](#project-structure)
+10. [Settings & environment variables](#settings--environment-variables)
+11. [Conventions](#conventions)
+12. [Troubleshooting](#troubleshooting)
+13. [Roadmap](#roadmap)
 
 ---
 
@@ -38,7 +44,9 @@ Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in D
 | Media files | django-storages → Cloudflare R2 / S3 in production |
 | Serving | Gunicorn + WhiteNoise |
 | Monitoring | Sentry |
-| Tooling | uv, pytest + pytest-django, factory-boy, ruff, django-debug-toolbar, pre-commit |
+| Authentication | Email / username / phone + password, Google sign-in, JWT access + refresh tokens |
+| Front-end | Next.js 16, React 19, TypeScript, Tailwind 4, next-intl (EN/AR), React Hook Form + Zod |
+| Tooling | uv, pytest + pytest-django, factory-boy, ruff, django-debug-toolbar, pre-commit, ESLint, Prettier |
 
 ---
 
@@ -55,17 +63,19 @@ Nothing to install on your computer. The setup lives in `.devcontainer/`.
    - installs Python 3.13, Node LTS, Docker, uv and the VS Code extensions
    - creates `.env` with a random secret key and the codespace's public URLs
    - installs the Python packages into `.venv` (for autocomplete) and builds the images
-   - starts the stack: Django, Celery worker, Celery beat, PostgreSQL, Redis
+   - starts the stack: Django, Celery worker, Celery beat, PostgreSQL, Redis and the
+     Next.js front-end
 3. Create your admin login in the VS Code terminal:
 
    ```bash
    make superuser
    ```
 
-4. Open the **Ports** tab (next to Terminal) and click the globe icon on port **8000**:
-   - `/admin/`: back office
-   - `/api/v1/docs`: API documentation
-   - `/api/v1/health`: health check
+4. Open the **Ports** tab (next to Terminal) and click the globe icon:
+   - port **3000**: the website (login, register, account). On the first start, wait about
+     a minute while it installs the front-end packages (`make fe-logs` shows progress)
+   - port **8000**: `/admin/` back office, `/api/v1/docs` API documentation,
+     `/api/v1/health` health check
 
 Everything in [Daily commands](#daily-commands) works the same in the codespace terminal
 (`make logs`, `make test`, `make migrations`, …).
@@ -275,6 +285,7 @@ From then on every build installs exactly the same versions.
 
 | Check | How | Expected |
 |---|---|---|
+| Website | http://localhost:3000 | ReBoot home page; Log in / Create account work |
 | Admin | http://localhost:8000/admin/ | ReBoot admin login, then dashboard |
 | API docs | http://localhost:8000/api/v1/docs | Interactive Swagger page |
 | Health | `curl localhost:8000/api/v1/health` | `{"status": "ok", "database": true, "cache": true}` |
@@ -300,7 +311,80 @@ From then on every build installs exactly the same versions.
 | `make test` | Run the test suite |
 | `make lint` / `make format` | Check / auto-fix code style with ruff |
 | `make celery-ping` | Check the Celery worker answers |
+| `make fe-logs` | Follow the Next.js front-end logs |
+| `make fe-install` | Re-install front-end packages after changing `package.json` |
+| `make fe-lint` / `make fe-typecheck` | ESLint / TypeScript checks for the front-end |
 | `docker compose build` | Rebuild after changing `pyproject.toml` |
+
+---
+
+## Authentication
+
+Customers can:
+
+- **Register** with first, middle (optional) and last name, username, email, phone and password
+- **Log in** with their **email, username or phone number** and password
+- **Sign in or sign up with Google**. New Google accounts are sent to **Complete your
+  profile** to add a username, phone number and any missing names
+- **Log out**, which signs them out on all devices
+
+Phone numbers are stored in international format (`+96170123456`). Lebanese numbers can be
+typed without `+961`. Change `PHONE_DEFAULT_REGION` to use another country.
+
+### API endpoints (`/api/v1/auth/`)
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/register` | none | Create account → `{access, refresh, user}` |
+| POST | `/login` | none | `{identifier, password}`: identifier = email, username or phone |
+| POST | `/google` | none | `{credential}` (Google ID token): signs in or creates the account |
+| POST | `/refresh` | none | `{refresh}` → new `{access}` |
+| POST | `/logout` | none | `{refresh}`: invalidates all of the user's tokens |
+| GET | `/me` | Bearer | Current user, incl. `profile_complete` and `missing_fields` |
+| PATCH | `/me/profile` | Bearer | Complete / update profile |
+
+Validation errors come back as HTTP 400:
+`{"detail": "...", "errors": {"field_name": ["message"]}}`.
+Login and registration are rate-limited per IP (`AUTH_THROTTLE_RATE`, default `20/m`).
+
+### Authorization
+
+- **Customers**: any active account; API endpoints use `auth=JWTAuth()`
+  (`accounts/tokens.py`).
+- **Staff**: `is_staff` users. Back-office API endpoints use `auth=StaffAuth()`. Staff log in
+  to `/admin/` with the same email, username or phone.
+- **Fine-grained roles** (e.g. *Inventory*, *Sales*): create **Groups** in the admin and give
+  them permissions. Check them in code with `user.has_perm("app.permission")`.
+
+The Next.js front-end keeps the tokens in httpOnly cookies, so browser JavaScript can't read
+them. See [front-end/README.md](front-end/README.md#how-authentication-works).
+
+---
+
+## Set up Google sign-in
+
+Optional. Without it the Google button shows "Google sign-in isn't set up yet" and
+everything else works.
+
+1. Go to **console.cloud.google.com** → create a project (e.g. *ReBoot*).
+2. **APIs & Services → OAuth consent screen**: choose *External*, set the app name *ReBoot*,
+   your support email, and add yourself as a *test user* while the app is in testing.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**
+   - **Authorized JavaScript origins**: add every address the website is opened from:
+     - `http://localhost:3000`
+     - your codespace's website address, e.g.
+       `https://<codespace-name>-3000.app.github.dev` (shown when the codespace starts)
+   - No redirect URIs are needed: the button uses a popup.
+4. Copy the **Client ID** (`….apps.googleusercontent.com`) into `.env`:
+
+   ```bash
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   ```
+
+5. Restart so Django and Next.js pick it up: `docker compose up -d --force-recreate web frontend`.
+
+The client ID is public (it's shown in the browser); there is no client secret to keep.
 
 ---
 
@@ -357,8 +441,10 @@ reboot/                project package
   asgi.py / wsgi.py
 core/                  app: abstract base models, /health endpoint, ping task
   models.py  api.py  tasks.py  admin.py  views.py  tests.py  migrations/
-accounts/              app: custom User model (email login, phone, language)
-  models.py  managers.py  forms.py  admin.py  views.py  tests.py  migrations/
+accounts/              app: users, login/registration API, Google sign-in, tokens
+  models.py  api.py  schemas.py  services.py  tokens.py  backends.py
+  managers.py  forms.py  admin.py  tests.py  migrations/
+front-end/             Next.js storefront (see front-end/README.md)
 templates/  static/  locale/
 docker/entrypoint.sh
 Dockerfile
@@ -401,6 +487,10 @@ Main variables (see `.env.example`):
 | `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | Redis db 1 / db 2 |
 | `CORS_ALLOWED_ORIGINS` | The Next.js storefront origin(s) |
 | `DEFAULT_CURRENCY` | `USD` |
+| `GOOGLE_CLIENT_ID` | Google sign-in (see [Set up Google sign-in](#set-up-google-sign-in)) |
+| `PHONE_DEFAULT_REGION` | Country for phone numbers typed without a code (`LB`) |
+| `JWT_ACCESS_MINUTES` / `JWT_REFRESH_DAYS` | Token lifetimes (30 minutes / 14 days) |
+| `AUTH_THROTTLE_RATE` | Login / register attempts per IP (`20/m`) |
 | `AWS_*` | Production media on Cloudflare R2 / S3 |
 | `SENTRY_DSN` | Production error tracking |
 | `DJANGO_MIGRATE` / `DJANGO_COLLECTSTATIC` | `1` = run on container start |

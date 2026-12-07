@@ -9,6 +9,7 @@ One settings file for every environment. Values come from environment variables 
 
 import importlib.util
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -129,6 +130,22 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+AUTHENTICATION_BACKENDS = ["accounts.backends.IdentifierBackend"]
+
+# API tokens (see accounts/tokens.py)
+JWT_SIGNING_KEY = env("JWT_SIGNING_KEY", default=SECRET_KEY)
+JWT_ACCESS_LIFETIME = timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=30))
+JWT_REFRESH_LIFETIME = timedelta(days=env.int("JWT_REFRESH_DAYS", default=14))
+
+# Max login/register attempts per IP address
+AUTH_THROTTLE_RATE = env("AUTH_THROTTLE_RATE", default="20/m")
+
+# Google sign-in (OAuth client ID from Google Cloud Console)
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+
+# Phone numbers without a country code are read as numbers from this country
+PHONE_DEFAULT_REGION = env("PHONE_DEFAULT_REGION", default="LB")
 
 # --------------------------------------------------------------------------- i18n
 LANGUAGE_CODE = "en"
@@ -263,3 +280,4 @@ if TESTING:
     CELERY_TASK_ALWAYS_EAGER = True
     CELERY_TASK_EAGER_PROPAGATES = True
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    AUTH_THROTTLE_RATE = "1000/m"

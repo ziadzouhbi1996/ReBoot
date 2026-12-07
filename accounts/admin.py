@@ -22,16 +22,33 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     add_form = UserCreationForm
 
     ordering = ("email",)
-    list_display = ("email", "first_name", "last_name", "phone_number", "is_staff", "is_active")
+    list_display = (
+        "email",
+        "username",
+        "first_name",
+        "last_name",
+        "phone_number",
+        "signs_in_with_google",
+        "is_staff",
+        "is_active",
+    )
     list_filter = ("is_staff", "is_superuser", "is_active", "preferred_language")
-    search_fields = ("email", "first_name", "last_name", "phone_number")
-    readonly_fields = ("public_id", "last_login", "date_joined")
+    search_fields = ("email", "username", "first_name", "last_name", "phone_number")
+    readonly_fields = ("public_id", "google_sub", "last_login", "date_joined")
 
     fieldsets = (
-        (None, {"fields": ("email", "password", "public_id")}),
+        (None, {"fields": ("email", "username", "password", "public_id", "google_sub")}),
         (
             _("Personal info"),
-            {"fields": ("first_name", "last_name", "phone_number", "preferred_language")},
+            {
+                "fields": (
+                    "first_name",
+                    "middle_name",
+                    "last_name",
+                    "phone_number",
+                    "preferred_language",
+                )
+            },
         ),
         (
             _("Permissions"),
@@ -48,3 +65,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         (_("Important dates"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "password1", "password2")}),)
+
+    @admin.display(boolean=True, description=_("Google"))
+    def signs_in_with_google(self, obj):
+        return bool(obj.google_sub)

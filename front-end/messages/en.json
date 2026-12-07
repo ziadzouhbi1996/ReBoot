@@ -1,0 +1,98 @@
+{
+  "metadata": {
+    "title": "ReBoot · Used & new laptops in Lebanon",
+    "description": "Tested used laptops, new laptops and accessories with warranty and delivery across Lebanon."
+  },
+  "nav": {
+    "home": "Home",
+    "login": "Log in",
+    "register": "Create account",
+    "account": "My account",
+    "switchLanguage": "العربية",
+    "skipToContent": "Skip to content"
+  },
+  "home": {
+    "badge": "Opening soon",
+    "title": "Laptops that are good as new",
+    "subtitle": "Tested used laptops, new machines and accessories, with warranty and delivery across Lebanon.",
+    "ctaRegister": "Create your account",
+    "ctaLogin": "I already have an account",
+    "point1Title": "Tested & graded",
+    "point1Text": "Every used laptop is checked and graded, with its battery health shown.",
+    "point2Title": "Warranty included",
+    "point2Text": "Buy with confidence: every laptop comes with a warranty.",
+    "point3Title": "Pay on delivery",
+    "point3Text": "Cash on delivery, Whish or OMT, delivered anywhere in Lebanon."
+  },
+  "auth": {
+    "or": "or",
+    "optional": "optional",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "googleNotConfigured": "Google sign-in isn't set up yet.",
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Log in to track orders and check out faster.",
+      "identifier": "Email, username or phone",
+      "password": "Password",
+      "submit": "Log in",
+      "submitting": "Logging in…",
+      "noAccount": "New to ReBoot?",
+      "registerLink": "Create an account"
+    },
+    "register": {
+      "title": "Create your account",
+      "subtitle": "It takes a minute. You'll check out faster next time.",
+      "firstName": "First name",
+      "middleName": "Middle name",
+      "lastName": "Last name",
+      "username": "Username",
+      "usernameHint": "3–30 characters: letters, numbers, dots and underscores.",
+      "email": "Email",
+      "phone": "Phone number",
+      "phoneHint": "Lebanese numbers can be typed without +961, e.g. 70 123 456.",
+      "password": "Password",
+      "passwordHint": "At least 8 characters. Avoid common passwords.",
+      "confirmPassword": "Confirm password",
+      "submit": "Create account",
+      "submitting": "Creating account…",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Log in"
+    },
+    "completeProfile": {
+      "title": "Complete your profile",
+      "subtitle": "You're signed in with Google. We need a few more details to deliver your orders.",
+      "submit": "Save and continue",
+      "submitting": "Saving…"
+    }
+  },
+  "account": {
+    "title": "My account",
+    "greeting": "Hello, {name}",
+    "details": "Your details",
+    "name": "Name",
+    "email": "Email",
+    "username": "Username",
+    "phone": "Phone",
+    "signIn": "Sign-in methods",
+    "passwordSignIn": "Password",
+    "googleSignIn": "Google",
+    "staff": "Staff account",
+    "logout": "Log out",
+    "loggingOut": "Logging out…",
+    "logoutHint": "You'll be signed out on all your devices."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "username": "Use 3–30 characters: letters, numbers, dots and underscores.",
+    "phone": "Enter a valid phone number.",
+    "passwordLength": "Use at least 8 characters.",
+    "passwordMatch": "Passwords don't match.",
+    "tooLong": "This is too long."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Can't reach the server. Check your connection and try again."
+  }
+}
