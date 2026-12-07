@@ -1,0 +1,393 @@
+# ReBoot ⏻ Backend
+
+Backend for **ReBoot**, an online store for used & new laptops and accessories.
+Launching in Lebanon (USD), built to expand to other countries and currencies.
+
+Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in Docker.
+
+---
+
+## Contents
+
+1. [Tech stack](#tech-stack)
+2. [Installation on Windows (WSL + Debian)](#installation-on-windows-wsl--debian)
+3. [Verify everything works](#verify-everything-works)
+4. [Daily commands](#daily-commands)
+5. [Optional: Python on your machine (IntelliSense, running without Docker)](#optional-python-on-your-machine)
+6. [Project structure](#project-structure)
+7. [Settings & environment variables](#settings--environment-variables)
+8. [Conventions](#conventions)
+9. [Troubleshooting](#troubleshooting)
+10. [Roadmap](#roadmap)
+
+---
+
+## Tech stack
+
+| Area | Library |
+|---|---|
+| Framework | Django 5.2 LTS (supported until April 2028) |
+| Database | PostgreSQL 17 (psycopg 3) |
+| Cache & sessions | Redis (Django's built-in Redis cache) |
+| Background jobs | Celery + Redis broker; django-celery-beat (schedules editable in the admin) |
+| API | Django Ninja, with OpenAPI docs at `/api/v1/docs` |
+| Back office | Django Admin with the Unfold theme |
+| Money | django-money (amount + currency; USD / LBP / EUR configured) |
+| Translations | django-modeltranslation (English / Arabic) |
+| Media files | django-storages → Cloudflare R2 / S3 in production |
+| Serving | Gunicorn + WhiteNoise |
+| Monitoring | Sentry |
+| Tooling | uv, pytest + pytest-django, factory-boy, ruff, django-debug-toolbar, pre-commit |
+
+---
+
+## Installation on Windows (WSL + Debian)
+
+These steps assume a **dedicated Debian WSL distro** for this project, separate from any
+work distro, so Git identities, SSH keys and Docker stay separate.
+
+### 0. Requirements
+
+- Windows 10 (21H2+) or Windows 11 with **WSL 2**
+- **Debian** installed from the Microsoft Store (or `wsl --install -d Debian` in PowerShell)
+- **VS Code** on Windows with the **WSL** extension (`ms-vscode-remote.remote-wsl`)
+- About 8 GB RAM and 5 GB free disk space
+
+Check the distro runs on WSL 2 (PowerShell):
+
+```powershell
+wsl -l -v          # Debian should show VERSION 2
+# if it shows 1:
+wsl --set-version Debian 2
+```
+
+### 1. Update Debian and install base tools
+
+Open the **Debian** terminal:
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git make curl ca-certificates gnupg
+```
+
+### 2. Enable systemd (needed so Docker starts automatically)
+
+```bash
+sudo tee /etc/wsl.conf > /dev/null <<'EOF'
+[boot]
+systemd=true
+EOF
+```
+
+Then in **PowerShell** restart WSL and reopen the Debian terminal:
+
+```powershell
+wsl --shutdown
+```
+
+Check it worked: `systemctl is-system-running` should print `running` or `degraded`, not an error.
+
+### 3. Install Docker Engine inside Debian
+
+We install Docker directly in Debian. This needs no Docker Desktop licence and keeps Docker
+separate from other distros.
+
+```bash
+# Docker's official apt repository
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+# Run docker without sudo
+sudo usermod -aG docker "$USER"
+newgrp docker
+
+# Start on boot and verify
+sudo systemctl enable --now docker
+docker run --rm hello-world
+docker compose version
+```
+
+> **Using Docker Desktop instead?** Turn on *Settings → Resources → WSL Integration → Debian*
+> and skip this step. Docker Desktop needs a paid subscription at larger companies.
+
+### 4. Set up your personal Git identity and SSH key
+
+Inside Debian only. Your work distro is not affected.
+
+```bash
+git config --global user.name  "Your Name"
+git config --global user.email "you@personal-email.com"
+git config --global init.defaultBranch main
+
+ssh-keygen -t ed25519 -C "you@personal-email.com"    # press Enter for the defaults
+cat ~/.ssh/id_ed25519.pub
+```
+
+Add the printed key in **GitHub → Settings → SSH and GPG keys → New SSH key**, then test:
+
+```bash
+ssh -T git@github.com     # "Hi <your personal username>! You've successfully authenticated..."
+```
+
+### 5. Clone the repository
+
+Clone into the **Linux file system** (`~/...`), not `/mnt/c/...`. File access and Docker
+are much faster there.
+
+```bash
+mkdir -p ~/projects && cd ~/projects
+git clone git@github.com:ziadzouhbi1996/ReBoot.git
+cd ReBoot
+git config user.email     # must show your personal email
+```
+
+### 6. Open it in VS Code
+
+```bash
+code .
+```
+
+The bottom-left corner of VS Code should show **`WSL: Debian`**. Recommended extensions
+(install them in WSL when VS Code asks):
+
+- Python (`ms-python.python`)
+- Ruff (`charliermarsh.ruff`)
+- Docker (`ms-azuretools.vscode-docker`)
+- Django (`batisteo.vscode-django`)
+
+### 7. Create your `.env`
+
+```bash
+cp .env.example .env
+```
+
+Generate a secret key and paste it into `DJANGO_SECRET_KEY` in `.env`:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+The other defaults in `.env.example` work as they are for local development.
+
+### 8. Build and start the stack
+
+```bash
+make setup     # builds the Docker images (first time takes a few minutes)
+make up        # starts web, worker, beat, db, redis in the background
+docker compose ps
+```
+
+All five services should be `running`, with `db` and `redis` also `healthy`. The `web`
+container applies database migrations automatically on start.
+
+Watch the logs (Ctrl+C to stop watching; the services keep running):
+
+```bash
+make logs
+```
+
+### 9. Create your admin account
+
+```bash
+make superuser     # asks for email + password
+```
+
+### 10. Pin dependency versions (once)
+
+```bash
+docker compose run --rm web uv lock
+git add uv.lock && git commit -m "Pin dependency versions"
+```
+
+From then on every build installs exactly the same versions.
+
+---
+
+## Verify everything works
+
+| Check | How | Expected |
+|---|---|---|
+| Admin | http://localhost:8000/admin/ | ReBoot admin login, then dashboard |
+| API docs | http://localhost:8000/api/v1/docs | Interactive Swagger page |
+| Health | `curl localhost:8000/api/v1/health` | `{"status": "ok", "database": true, "cache": true}` |
+| Celery | `make celery-ping` | `pong` |
+| Tests | `make test` | all tests pass |
+| Migrations in sync | `docker compose run --rm web python manage.py makemigrations --check --dry-run` | `No changes detected` |
+
+> WSL 2 forwards `localhost` to Windows, so these URLs open in your Windows browser.
+
+---
+
+## Daily commands
+
+| Command | What it does |
+|---|---|
+| `make up` / `make down` | Start / stop all services |
+| `make logs` | Follow web, worker and beat logs |
+| `make shell` | Django shell |
+| `make dbshell` | `psql` into the database |
+| `make migrations` | Create migrations after changing models |
+| `make migrate` | Apply migrations |
+| `make superuser` | Create an admin user |
+| `make test` | Run the test suite |
+| `make lint` / `make format` | Check / auto-fix code style with ruff |
+| `make celery-ping` | Check the Celery worker answers |
+| `docker compose build` | Rebuild after changing `pyproject.toml` |
+
+---
+
+## Optional: Python on your machine
+
+Docker runs the app, but VS Code needs a local Python environment for autocomplete,
+go-to-definition and running ruff/pytest from the editor. **uv** sets this up in seconds and
+installs its own Python 3.13, whatever version Debian ships.
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source ~/.bashrc
+uv python install 3.13
+uv sync                      # creates .venv with all dependencies
+```
+
+In VS Code: **Ctrl+Shift+P → "Python: Select Interpreter" → `./.venv/bin/python`**.
+
+**Running Django directly (without the web container):** keep only Postgres and Redis in
+Docker and point `.env` at `localhost`:
+
+```bash
+docker compose up -d db redis
+# in .env:
+#   DATABASE_URL=postgres://reboot:reboot@localhost:5432/reboot
+#   REDIS_URL=redis://localhost:6379/0
+#   CELERY_BROKER_URL=redis://localhost:6379/1
+#   CELERY_RESULT_BACKEND=redis://localhost:6379/2
+uv run python manage.py migrate
+uv run python manage.py runserver
+uv run celery -A config worker -l info     # second terminal
+```
+
+Enable the git hooks so ruff runs on every commit:
+
+```bash
+uv run pre-commit install
+```
+
+---
+
+## Project structure
+
+```
+config/
+  settings/
+    base.py        shared settings (read from environment / .env)
+    dev.py         local development (debug toolbar, console email)
+    test.py        pytest (fast hashing, eager Celery, in-memory cache)
+    prod.py        production (security headers, R2/S3 media, Sentry)
+  api.py           NinjaAPI instance; app routers are mounted here
+  celery.py        Celery app
+  urls.py          /admin/, /api/v1/
+apps/
+  core/            abstract base models, /health endpoint, ping task
+  accounts/        custom User model (email login, phone, language)
+tests/
+docker/entrypoint.sh
+Dockerfile
+docker-compose.yml web · worker · beat · db · redis
+Makefile
+pyproject.toml     dependencies (managed with uv)
+```
+
+---
+
+## Settings & environment variables
+
+`DJANGO_SETTINGS_MODULE` selects the settings file:
+
+| Where | Default |
+|---|---|
+| `manage.py`, Celery, docker-compose | `config.settings.dev` |
+| pytest | `config.settings.test` |
+| `wsgi.py` / `asgi.py` (production servers) | `config.settings.prod` |
+
+Main variables (see `.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `DJANGO_SECRET_KEY` | Required. Long random string |
+| `DJANGO_DEBUG` | `True` locally, `False` in production |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Full origins, e.g. `https://reboot.example` |
+| `DATABASE_URL` | `postgres://user:pass@host:5432/db` |
+| `REDIS_URL` | Cache (Redis db 0) |
+| `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | Redis db 1 / db 2 |
+| `CORS_ALLOWED_ORIGINS` | The Next.js storefront origin(s) |
+| `DEFAULT_CURRENCY` | `USD` |
+| `AWS_*` | Production media on Cloudflare R2 / S3 |
+| `SENTRY_DSN` | Production error tracking |
+| `DJANGO_MIGRATE` / `DJANGO_COLLECTSTATIC` | `1` = run on container start |
+
+---
+
+## Conventions
+
+- **Base models:** every model extends `TimeStampedModel`. Anything exposed in URLs or the
+  API extends `PublicIdModel` and is referenced by its UUID, never the integer id.
+- **Money:** prices are always `MoneyField` (amount + currency), never plain decimals.
+- **Translations:** customer-facing text fields are registered with modeltranslation
+  (`name_en`, `name_ar`).
+- **Background work:** slow tasks (WhatsApp/email notifications, image processing,
+  syncing) run as Celery tasks, never inside a request.
+- **API:** each app has an `api.py` with a Ninja `Router`, mounted in `config/api.py`
+  under `/api/v1/`.
+- **Code style:** ruff (lint + format), line length 100.
+
+---
+
+## Troubleshooting
+
+**`permission denied while trying to connect to the Docker daemon socket`**
+Your user isn't in the `docker` group yet: `sudo usermod -aG docker $USER`, then close and
+reopen the terminal (or `wsl --shutdown` from PowerShell).
+
+**`Cannot connect to the Docker daemon`**
+Docker isn't running: `sudo systemctl start docker`. If `systemctl` fails, systemd isn't
+enabled. Repeat step 2.
+
+**`port is already allocated` (5432, 6379 or 8000)**
+Another program is using the port, for example a Postgres in another WSL distro (all
+distros share the same network). Stop it, or change the left-hand port in
+`docker-compose.yml`, e.g. `"5433:5432"`.
+
+**`/app/docker/entrypoint.sh: not found` or `\r` errors**
+The file got Windows line endings. The repo's `.gitattributes` forces LF. Re-clone inside
+WSL (not in Windows) or run `git add --renormalize . && git checkout -- .`.
+
+**Very slow builds or file watching**
+The project is under `/mnt/c/...`. Move it to `~/projects/` (step 5).
+
+**Start over with an empty database**
+`docker compose down -v` deletes the Postgres volume, then `make up` and `make superuser`.
+
+**Changed `pyproject.toml` but the package is missing**
+Rebuild the images: `docker compose build && make up`.
+
+---
+
+## Roadmap
+
+1. **markets**: country, currency, delivery zones and fees
+2. **catalog**: brands, laptop models & specs, individual units (serial, grade A/B/C,
+   battery health, photos), accessories, compatibility
+3. **cart & orders**: guest checkout, order status flow
+4. **payments**: one `PaymentProvider` interface for cash on delivery, OMT, Whish, then
+   card gateways
+5. **tradeins**: trade-in requests with photos, quotes and inspection
+6. **notifications**: WhatsApp Business and email
+7. **storefront**: Next.js (English / Arabic, RTL) consuming this API
