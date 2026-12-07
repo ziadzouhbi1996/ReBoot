@@ -270,7 +270,7 @@ docker compose up -d db redis
 #   CELERY_RESULT_BACKEND=redis://localhost:6379/2
 uv run python manage.py migrate
 uv run python manage.py runserver
-uv run celery -A config worker -l info     # second terminal
+uv run celery -A reboot worker -l info     # second terminal
 ```
 
 Enable the git hooks so ruff runs on every commit:
@@ -283,38 +283,49 @@ uv run pre-commit install
 
 ## Project structure
 
+Standard Django layout, as created by `django-admin startproject reboot` and
+`python manage.py startapp`:
+
 ```
-config/
-  settings/
-    base.py        shared settings (read from environment / .env)
-    dev.py         local development (debug toolbar, console email)
-    test.py        pytest (fast hashing, eager Celery, in-memory cache)
-    prod.py        production (security headers, R2/S3 media, Sentry)
-  api.py           NinjaAPI instance; app routers are mounted here
-  celery.py        Celery app
-  urls.py          /admin/, /api/v1/
-apps/
-  core/            abstract base models, /health endpoint, ping task
-  accounts/        custom User model (email login, phone, language)
-tests/
+manage.py
+reboot/                project package
+  settings.py          all settings (read from environment / .env)
+  urls.py              /admin/, /api/v1/
+  api.py               NinjaAPI instance; app routers are mounted here
+  celery.py            Celery app (standard Django + Celery setup)
+  asgi.py / wsgi.py
+core/                  app: abstract base models, /health endpoint, ping task
+  models.py  api.py  tasks.py  admin.py  views.py  tests.py  migrations/
+accounts/              app: custom User model (email login, phone, language)
+  models.py  managers.py  forms.py  admin.py  views.py  tests.py  migrations/
+templates/  static/  locale/
 docker/entrypoint.sh
 Dockerfile
-docker-compose.yml web · worker · beat · db · redis
+docker-compose.yml     web · worker · beat · db · redis
 Makefile
-pyproject.toml     dependencies (managed with uv)
+pyproject.toml         dependencies (managed with uv)
 ```
+
+**Adding a new app** (at the project root, the default Django way):
+
+```bash
+docker compose run --rm web python manage.py startapp catalog
+```
+
+Then add `"catalog"` to `INSTALLED_APPS` in `reboot/settings.py`.
 
 ---
 
 ## Settings & environment variables
 
-`DJANGO_SETTINGS_MODULE` selects the settings file:
+There is one settings module, `reboot.settings`, for every environment. It adapts to the environment:
 
-| Where | Default |
+| Situation | Behaviour |
 |---|---|
-| `manage.py`, Celery, docker-compose | `config.settings.dev` |
-| pytest | `config.settings.test` |
-| `wsgi.py` / `asgi.py` (production servers) | `config.settings.prod` |
+| `DJANGO_DEBUG=True` (local) | Debug toolbar, console email, local media folder |
+| `DJANGO_DEBUG=False` (production) | HTTPS/security headers, WhiteNoise compressed static files, Sentry if `SENTRY_DSN` is set |
+| `AWS_STORAGE_BUCKET_NAME` set | Media files stored on Cloudflare R2 / S3 |
+| Running `pytest` or `manage.py test` | Fast password hashing, in-memory cache, Celery tasks run immediately |
 
 Main variables (see `.env.example`):
 
@@ -344,7 +355,7 @@ Main variables (see `.env.example`):
   (`name_en`, `name_ar`).
 - **Background work:** slow tasks (WhatsApp/email notifications, image processing,
   syncing) run as Celery tasks, never inside a request.
-- **API:** each app has an `api.py` with a Ninja `Router`, mounted in `config/api.py`
+- **API:** each app has an `api.py` with a Ninja `Router`, mounted in `reboot/api.py`
   under `/api/v1/`.
 - **Code style:** ruff (lint + format), line length 100.
 

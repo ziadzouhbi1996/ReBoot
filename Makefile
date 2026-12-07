@@ -46,4 +46,4 @@ format:
 	$(RUN) ruff format .
 
 celery-ping:      ## Check the Celery worker answers
-	$(DC) exec web python manage.py shell -c "from apps.core.tasks import ping; print(ping.delay().get(timeout=10))"
+	$(DC) exec web python manage.py shell -c "from core.tasks import ping; print(ping.delay().get(timeout=10))"

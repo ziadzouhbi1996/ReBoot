@@ -50,11 +50,11 @@ services:
 
   worker:
     <<: *app
-    command: celery -A config worker --loglevel=info
+    command: celery -A reboot worker --loglevel=info
 
   beat:
     <<: *app
-    command: celery -A config beat --loglevel=info
+    command: celery -A reboot beat --loglevel=info
 
 volumes:
   pgdata:

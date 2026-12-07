@@ -2,7 +2,7 @@
 
 from ninja import NinjaAPI
 
-from apps.core.api import router as core_router
+from core.api import router as core_router
 
 api = NinjaAPI(
     title="ReBoot API",

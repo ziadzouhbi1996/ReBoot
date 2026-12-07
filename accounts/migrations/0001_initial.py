@@ -3,7 +3,7 @@ import uuid
 import django.utils.timezone
 from django.db import migrations, models
 
-import apps.accounts.managers
+import accounts.managers
 
 
 class Migration(migrations.Migration):
@@ -131,7 +131,7 @@ class Migration(migrations.Migration):
                 "verbose_name_plural": "users",
             },
             managers=[
-                ("objects", apps.accounts.managers.UserManager()),
+                ("objects", accounts.managers.UserManager()),
             ],
         ),
     ]
