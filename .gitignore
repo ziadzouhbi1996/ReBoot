@@ -228,3 +228,13 @@ media/
 .ruff_cache/
 .DS_Store
 .idea/
+
+# Front-end (Next.js)
+node_modules/
+.next/
+out/
+.env*.local
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

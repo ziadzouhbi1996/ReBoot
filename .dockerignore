@@ -7,3 +7,5 @@ media
 staticfiles
 .pytest_cache
 .ruff_cache
+front-end
+node_modules
