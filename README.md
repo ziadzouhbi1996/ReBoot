@@ -1,4 +1,4 @@
-# ReBoot ⏻ Backend
+# ReBoot ⏻
 
 Backend for **ReBoot**, an online store for used & new laptops and accessories.
 Launching in Lebanon (USD), built to expand to other countries and currencies.
@@ -10,15 +10,16 @@ Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in D
 ## Contents
 
 1. [Tech stack](#tech-stack)
-2. [Installation on Windows (WSL + Debian)](#installation-on-windows-wsl--debian)
-3. [Verify everything works](#verify-everything-works)
-4. [Daily commands](#daily-commands)
-5. [Optional: Python on your machine (IntelliSense, running without Docker)](#optional-python-on-your-machine)
-6. [Project structure](#project-structure)
-7. [Settings & environment variables](#settings--environment-variables)
-8. [Conventions](#conventions)
-9. [Troubleshooting](#troubleshooting)
-10. [Roadmap](#roadmap)
+2. [Quick start: GitHub Codespaces (recommended)](#quick-start-github-codespaces-recommended)
+3. [Installation on Windows (WSL + Debian)](#installation-on-windows-wsl--debian)
+4. [Verify everything works](#verify-everything-works)
+5. [Daily commands](#daily-commands)
+6. [Optional: Python on your machine (IntelliSense, running without Docker)](#optional-python-on-your-machine)
+7. [Project structure](#project-structure)
+8. [Settings & environment variables](#settings--environment-variables)
+9. [Conventions](#conventions)
+10. [Troubleshooting](#troubleshooting)
+11. [Roadmap](#roadmap)
 
 ---
 
@@ -41,7 +42,67 @@ Built with **Django 5.2 LTS · PostgreSQL · Redis · Celery**, all running in D
 
 ---
 
+## Quick start: GitHub Codespaces (recommended)
+
+Run the whole project in the cloud, with VS Code in your browser (or your desktop VS Code).
+Nothing to install on your computer. The setup lives in `.devcontainer/`.
+
+### Start it
+
+1. On GitHub, open the repo → green **Code** button → **Codespaces** tab →
+   **Create codespace on main**.
+2. Wait for the first build (about 5 minutes the first time). The container:
+   - installs Python 3.13, Node LTS, Docker, uv and the VS Code extensions
+   - creates `.env` with a random secret key and the codespace's public URLs
+   - installs the Python packages into `.venv` (for autocomplete) and builds the images
+   - starts the stack: Django, Celery worker, Celery beat, PostgreSQL, Redis
+3. Create your admin login in the VS Code terminal:
+
+   ```bash
+   make superuser
+   ```
+
+4. Open the **Ports** tab (next to Terminal) and click the globe icon on port **8000**:
+   - `/admin/`: back office
+   - `/api/v1/docs`: API documentation
+   - `/api/v1/health`: health check
+
+Everything in [Daily commands](#daily-commands) works the same in the codespace terminal
+(`make logs`, `make test`, `make migrations`, …).
+
+### Share a link for testing
+
+Forwarded ports are **private** by default: only you, signed in to GitHub, can open them.
+To let someone else test, open the **Ports** tab, right-click the port →
+**Port Visibility → Public**. Switch it back to Private afterwards.
+
+The address stays the same for the life of the codespace:
+`https://<codespace-name>-8000.app.github.dev`. You can register it as a redirect URL
+(e.g. for Google sign-in).
+
+### Free usage and keeping it free
+
+- Personal GitHub accounts include **120 core-hours and 15 GB storage per month**, which is
+  about 60 hours on the default 2-core machine.
+- Usage counts only while the codespace runs. It **stops automatically after 30 minutes idle**
+  (adjust in GitHub → Settings → Codespaces → Default idle timeout).
+- Stop it yourself when done: **Ctrl+Shift+P → "Codespaces: Stop Current Codespace"**, or
+  from github.com/codespaces.
+- Your work (including the database) is kept while the codespace is stopped. Delete old
+  codespaces you no longer need to save storage.
+- Keep the Codespaces spending limit at **$0** (GitHub → Settings → Billing → Budgets) so you
+  are never charged; it simply pauses when the free quota is used up.
+
+### Open it in desktop VS Code instead of the browser
+
+Install the **GitHub Codespaces** extension in VS Code, then **Ctrl+Shift+P →
+"Codespaces: Connect to Codespace"**. The code still runs in the cloud, not on your computer.
+
+---
+
 ## Installation on Windows (WSL + Debian)
+
+Use this if you prefer running everything locally instead of in Codespaces.
 
 These steps assume a **dedicated Debian WSL distro** for this project, separate from any
 work distro, so Git identities, SSH keys and Docker stay separate.
